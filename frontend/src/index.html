@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PARKALOT CLASH - Critical Mass Edition</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: #000033;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: Arial, sans-serif;
+        }
+        
+        #gameContainer {
+            position: relative;
+            width: 640px;
+            height: 480px;
+        }
+        
+        canvas {
+            display: block;
+            border: 3px solid #00FFFF;
+            background: #000033;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas" width="640" height="480"></canvas>
+    </div>
+
+    <script>
+        // ============================================
+        // PARKALOT CLASH - COMPLETE GAME
+        // Pure Canvas - No Dependencies
+        // ============================================
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Game state
+        const game = {
+            width: 640,
+            height: 480,
+            gameTime: 60,
+            gameActive: true,
+            winner: null,
+            
+            player: {
+                x: 50,
+                y: 50,
+                width: 20,
+                height: 30,
+                speed: 200,
+                vx: 0,
+                vy: 0
+            },
+            
+            parkingSpot: {
+                x: 290,
+                y: 210,
+                width: 60,
+                height: 60
+            },
+            
+            obstacles: [
+                { x: 80, y: 100, width: 50, height: 100 },
+                { x: 510, y: 100, width: 50, height: 100 }
+            ]
+        };
+
+        // Input handler
+        const keys = {};
+        
+        window.addEventListener('keydown', (e) => {
+            keys[e.key.toLowerCase()] = true;
+            // Prevent default for arrow keys
+            if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(e.key.toLowerCase())) {
+                e.preventDefault();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            keys[e.key.toLowerCase()] = false;
+        });
+
+        // Collision detection
+        function checkCollision(x1, y1, w1, h1, x2, y2, w2, h2) {
+            return x1 < x2 + w2 &&
+                   x1 + w1 > x2 &&
+                   y1 < y2 + h2 &&
+                   y1 + h1 > y2;
+        }
+
+        // Update game state
+        function update(deltaTime) {
+            if (!game.gameActive) return;
+
+            // Update timer
+            game.gameTime -= deltaTime;
+            if (game.gameTime <= 0) {
+                game.gameTime = 0;
+                game.gameActive = false;
+            }
+
+            // Handle input
+            game.player.vx = 0;
+            game.player.vy = 0;
+
+            if (keys['w'] || keys['arrowup']) game.player.vy = -game.player.speed;
+            if (keys['s'] || keys['arrowdown']) game.player.vy = game.player.speed;
+            if (keys['a'] || keys['arrowleft']) game.player.vx = -game.player.speed;
+            if (keys['d'] || keys['arrowright']) game.player.vx = game.player.speed;
+
+            // Update position
+            let newX = game.player.x + (game.player.vx * deltaTime);
+            let newY = game.player.y + (game.player.vy * deltaTime);
+
+            // Keep in bounds
+            newX = Math.max(0, Math.min(newX, game.width - game.player.width));
+            newY = Math.max(0, Math.min(newY, game.height - game.player.height));
+
+            // Check collision with obstacles
+            let canMove = true;
+            for (let obs of game.obstacles) {
+                if (checkCollision(newX, newY, game.player.width, game.player.height,
+                                   obs.x, obs.y, obs.width, obs.height)) {
+                    canMove = false;
+                    break;
+                }
+            }
+
+            if (canMove) {
+                game.player.x = newX;
+                game.player.y = newY;
+            }
+
+            // Check if reached parking spot
+            if (!game.winner && checkCollision(
+                game.player.x, game.player.y, game.player.width, game.player.height,
+                game.parkingSpot.x, game.parkingSpot.y, game.parkingSpot.width, game.parkingSpot.height
+            )) {
+                game.winner = true;
+                game.gameActive = false;
+            }
+        }
+
+        // Draw game
+        function draw() {
+            // Clear screen
+            ctx.fillStyle = '#000033';
+            ctx.fillRect(0, 0, game.width, game.height);
+
+            // Draw obstacles
+            ctx.fillStyle = '#666666';
+            for (let obs of game.obstacles) {
+                ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+                ctx.strokeStyle = '#AAAAAA';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(obs.x, obs.y, obs.width, obs.height);
+            }
+
+            // Draw parking spot (goal)
+            ctx.fillStyle = '#FFFF00';
+            ctx.fillRect(game.parkingSpot.x, game.parkingSpot.y, game.parkingSpot.width, game.parkingSpot.height);
+            
+            ctx.strokeStyle = '#FFFF00';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(game.parkingSpot.x, game.parkingSpot.y, game.parkingSpot.width, game.parkingSpot.height);
+            
+            // Draw "P" for parking
+            ctx.fillStyle = '#000000';
+            ctx.font = 'bold 24px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('P', game.parkingSpot.x + game.parkingSpot.width / 2, 
+                        game.parkingSpot.y + game.parkingSpot.height / 2);
+
+            // Draw player
+            ctx.fillStyle = '#00FFFF';
+            ctx.fillRect(game.player.x, game.player.y, game.player.width, game.player.height);
+            
+            ctx.strokeStyle = '#00FFFF';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(game.player.x, game.player.y, game.player.width, game.player.height);
+
+            // Draw UI - Timer
+            ctx.fillStyle = '#00FFFF';
+            ctx.font = 'bold 18px Arial';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'top';
+            ctx.fillText(`⏱️  Time: ${game.gameTime.toFixed(1)}s`, 15, 15);
+
+            // Draw UI - Instructions
+            ctx.fillStyle = '#00FF66';
+            ctx.font = '14px Arial';
+            ctx.fillText('Use WASD or Arrow Keys to move', 15, 40);
+
+            // Draw win message
+            if (game.winner) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+                ctx.fillRect(0, 0, game.width, game.height);
+                
+                ctx.fillStyle = '#FFDD00';
+                ctx.font = 'bold 40px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('🏆 YOU WIN! 🏆', game.width / 2, game.height / 2 - 30);
+                
+                ctx.fillStyle = '#00FF66';
+                ctx.font = '18px Arial';
+                ctx.fillText('You claimed the parking spot!', game.width / 2, game.height / 2 + 30);
+            } else if (game.gameTime <= 0) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+                ctx.fillRect(0, 0, game.width, game.height);
+                
+                ctx.fillStyle = '#FF0000';
+                ctx.font = 'bold 32px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('⏰ TIME\'S UP!', game.width / 2, game.height / 2);
+            }
+        }
+
+        // Game loop
+        let lastTime = Date.now();
+        
+        function gameLoop() {
+            const now = Date.now();
+            const deltaTime = (now - lastTime) / 1000;
+            lastTime = now;
+
+            update(deltaTime);
+            draw();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Start game
+        console.log('✅ PARKALOT CLASH - Game Started!');
+        console.log('🎮 Use WASD or Arrow Keys to move');
+        console.log('🎯 Reach the yellow square to win!');
+        gameLoop();
+    </script>
+</body>
+</html>
